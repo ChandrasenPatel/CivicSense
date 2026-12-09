@@ -1,6 +1,6 @@
 # CivicSense — AI-powered civic issue intelligence
 
-A runnable MVP based on the supplied project flow. The dashboard brings together geo-tagged community reports, separate trending and severity rankings, category/location search, an issue map overview, and a weekly civic brief. Residents can submit a photo with GPS coordinates and a description; the browser sends it to the server, where a demo classifier assigns a category and severity.
+CivicSense is an AI-powered, social media-inspired platform where citizens can view, report, like, and comment on civic and environmental issues using photos and location data. It uses AI image analysis, maps, heatmaps, and analytics to visualize local problems, promote public awareness, and support transparent, data-driven civic management.
 
 ## Run locally
 
