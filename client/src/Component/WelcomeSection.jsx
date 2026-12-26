@@ -1,6 +1,24 @@
+
 import { Plus } from 'lucide-react';
+import { useAuth } from '../Auth/context/AuthContext';
 
 function WelcomeSection({ onReport }) {
+    const { user } = useAuth();
+
+    const currentHour = new Date().getHours();
+
+    let greeting;
+
+    if (currentHour >= 5 && currentHour < 12) {
+        greeting = 'Good morning';
+    } else if (currentHour >= 12 && currentHour < 17) {
+        greeting = 'Good afternoon';
+    } else if (currentHour >= 17 && currentHour < 21) {
+        greeting = 'Good evening';
+    } else {
+        greeting = 'Good night';
+    }
+
     return (
         <section className="welcome-row">
             <div>
@@ -10,11 +28,15 @@ function WelcomeSection({ onReport }) {
                 </div>
 
                 <h1>
-                    Good morning, Dear <span>✳</span>
+                    {greeting},{' '}
+                    <span>
+                        {user?.name || 'Dear'} ✳
+                    </span>
                 </h1>
 
                 <p className="welcome-sub">
-                    Small reports can make a big difference. Here’s what’s happening around you.
+                    Small reports can make a big difference.
+                    Here’s what’s happening around you.
                 </p>
             </div>
 

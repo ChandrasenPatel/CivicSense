@@ -32,7 +32,7 @@ import ProfileDashboard from './Component/ProfileDashboard';
 import IssueDetail from './Component/IssueDetail';
 
 function App() {
-    const { user, setUser } = useAuth();
+    const { user, setUser, logout } = useAuth();
 
     const { posts, setPosts, like } = useIssueData();
 
@@ -202,7 +202,13 @@ function App() {
                 <main id="top" className="page-wrap">
 
                     <WelcomeSection
-                        onReport={() => setShowReport(true)}
+                        onReport={() => {
+                            if (user) {
+                                setShowReport(true);
+                            } else {
+                                setShowLogin(true);
+                            }
+                        }}
                     />
 
                     <StatsGrid

@@ -96,14 +96,14 @@ function Navbar({ location, onPickLocation, onToast, onLogin, onProfile, onLogou
                             }
                         }}
                     >
-                        {user
+                        {user?.name
                             ? user.name
                                 .split(' ')
                                 .map(part => part[0])
                                 .join('')
                                 .slice(0, 2)
                                 .toUpperCase()
-                            : 'AS'}
+                            : user ? 'U' : 'AS'}
                     </button>
 
                     {user && showAccountMenu && (
