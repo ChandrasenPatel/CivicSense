@@ -1,4 +1,16 @@
+
 import { useState } from 'react';
+
+const initialReport = {
+    description: '',
+    file: null,
+    preview: '',
+    lat: '',
+    lng: '',
+    manualLocation: '',
+    category: '',
+    severity: ''
+};
 
 export default function useReport({
     setPosts,
@@ -7,84 +19,126 @@ export default function useReport({
     location,
     user
 }) {
-    const [report, setReport] = useState({
-        description: '',
-        file: null,
-        preview: '',
-        lat: '',
-        lng: ''
-    });
-
+    const [report, setReport] = useState(initialReport);
     const [analyzing, setAnalyzing] = useState(false);
 
     const onFile = file => {
         if (!file) return;
 
-        setReport(s => ({
-            ...s,
-            file,
-            preview: URL.createObjectURL(file)
-        }));
+        setReport(previous => {
+            if (previous.preview?.startsWith('blob:')) {
+                URL.revokeObjectURL(previous.preview);
+            }
+
+            return {
+                ...previous,
+                file,
+                preview: URL.createObjectURL(file)
+            };
+        });
     };
 
-    const submit = async e => {
-        e.preventDefault();
+    const submit = async event => {
+        event.preventDefault();
+
+        if (analyzing) return;
+
+        if (!user) {
+            setToast('Please log in before submitting a report.');
+            return;
+        }
 
         if (!report.file) {
-            return setToast('Add a photo to continue.');
+            setToast('Please upload a photo.');
+            return;
+        }
+
+        if (!report.category) {
+            setToast('Please select a category.');
+            return;
+        }
+
+        if (!report.description.trim()) {
+            setToast('Please describe the issue.');
+            return;
         }
 
         if (!report.lat || !report.lng) {
-            return setToast(
-                'Add a location so the community can find this issue.'
-            );
+            setToast('Please select the issue location.');
+            return;
+        }
+
+        if (!report.severity) {
+            setToast('Please select the urgency level.');
+            return;
         }
 
         setAnalyzing(true);
 
         try {
-            const base64 = await new Promise((resolve, reject) => {
+            const image = await new Promise((resolve, reject) => {
                 const reader = new FileReader();
+
                 reader.onload = () => resolve(reader.result);
-                reader.onerror = reject;
+                reader.onerror = () =>
+                    reject(new Error('Unable to read the selected photo.'));
+
                 reader.readAsDataURL(report.file);
             });
 
+            const selectedLocation =
+                report.manualLocation?.trim() || location || '';
+
+            const addressParts = selectedLocation
+                .split(',')
+                .map(part => part.trim())
+                .filter(Boolean);
+
             const created = {
                 id: Date.now(),
-                title: report.description || 'Civic issue reported',
-                description: report.description,
-                userId: user?.email || null,
-                authorName: user?.name || 'Guest',
-                image: base64,
+                title: report.category,
+                description: report.description.trim(),
+
+                userId: user.email,
+                authorName: user.name,
+
+                image,
                 lat: report.lat,
                 lng: report.lng,
-                area: location.split(',')[0],
-                city: location.split(',')[0],
-                state: location.split(',').slice(1).join(',').trim()
-                    || 'Uttar Pradesh',
-                category: 'Other',
-                severity: 'Medium',
+                location: selectedLocation,
+                area: addressParts[0] || 'Unknown location',
+                city: addressParts.length > 1
+                    ? addressParts[addressParts.length - 2]
+                    : addressParts[0] || 'Unknown',
+                state: addressParts.length > 2
+                    ? addressParts[addressParts.length - 1]
+                    : '',
+
+                category: report.category,
+                severity: report.severity,
                 confidence: 0,
                 status: 'Submitted',
                 time: 'Just now',
+                createdAt: new Date().toISOString(),
+
                 likes: 0,
                 comments: 0,
                 shares: 0
             };
 
-            setPosts(p => [created, ...p]);
+            setPosts(previous => [created, ...previous]);
+
+            if (report.preview?.startsWith('blob:')) {
+                URL.revokeObjectURL(report.preview);
+            }
+
+            setReport({ ...initialReport });
             setShowReport(false);
-            setReport({
-                description: '',
-                file: null,
-                preview: '',
-                lat: '',
-                lng: ''
-            });
-            setToast('Issue submitted. CivicSense analysis is ready.');
-        } catch (err) {
-            setToast(`${err.message} Is the API server running?`);
+
+            setToast('Your civic issue report was submitted successfully.');
+        } catch (error) {
+            console.error('Report submission failed:', error);
+            setToast(error.message || 'Could not submit your report.');
         } finally {
             setAnalyzing(false);
         }
