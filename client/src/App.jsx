@@ -71,6 +71,8 @@ function App() {
         report,
         setReport,
         analyzing,
+        aiResult,
+        analyzeReport,
         onFile,
         submit
     } = useReport({
@@ -274,6 +276,8 @@ function App() {
                     setReport={setReport}
                     location={location}
                     analyzing={analyzing}
+                    aiResult={aiResult}
+                    onAnalyze={analyzeReport}
                     onClose={() => setShowReport(false)}
                     onFile={onFile}
                     onUseGps={useGps}

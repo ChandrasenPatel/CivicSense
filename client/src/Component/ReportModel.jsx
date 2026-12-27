@@ -47,10 +47,13 @@ function ReportModal({
     setReport,
     location,
     analyzing,
+    aiResult,
+    onAnalyze,
     onClose,
     onFile,
     onUseGps,
-    onSubmit
+    onSubmit,
+    onInvalidReport
 }) {
     const [step, setStep] = useState(1);
     const [searchText, setSearchText] = useState('');
@@ -205,16 +208,11 @@ function ReportModal({
         setFormError('');
     };
 
-    const continueToReview = () => {
+    const continueToReview = async () => {
         setFormError('');
 
         if (!report.file) {
             setFormError('Please upload a photo of the issue.');
-            return;
-        }
-
-        if (!report.category) {
-            setFormError('Please select an issue category.');
             return;
         }
 
@@ -228,20 +226,32 @@ function ReportModal({
             return;
         }
 
-        if (!report.severity) {
-            setFormError('Please select the urgency level.');
+        if (typeof onAnalyze !== 'function') {
+            setFormError('AI analysis is not connected yet.');
             return;
         }
+        const success = await onAnalyze();
 
-        setStep(2);
+        if (success) {
+            setStep(2);
+        } else {
+            setFormError('AI analysis failed. Please check and try again.');
+        }
     };
-
     const currentAddress =
         report.manualLocation || location || 'Location not selected';
 
-    const submitReport = (event) => {
+    const submitReport = async (event) => {
         event.preventDefault();
-        onSubmit(event);
+
+        const result = await onSubmit(event);
+
+        if (result === 'invalid') {
+            setStep(1);
+            setFormError(
+                'This is not a civic issue. Please upload a relevant image and try again.'
+            );
+        }
     };
 
     return (
@@ -544,13 +554,25 @@ function ReportModal({
                             </span>
                         </div>
 
+
                         <button
                             type="button"
                             className="primary-btn submit-btn"
                             onClick={continueToReview}
+                            disabled={analyzing}
                         >
-                            Review report <ArrowRight size={17} />
+                            {analyzing ? (
+                                <>
+                                    <span className="loading-spinner"></span>
+                                    Analyzing image and description...
+                                </>
+                            ) : (
+                                <>
+                                    Review report <ArrowRight size={17} />
+                                </>
+                            )}
                         </button>
+
                     </div>
                 ) : (
                     <form className="report-review-content" onSubmit={submitReport}>
@@ -561,16 +583,72 @@ function ReportModal({
                                 className="review-photo"
                             />
                         )}
+                        {aiResult && (
+                            <div className="ai-note">
+                                <Sparkles size={17} />
+
+                                <span>
+                                    <strong>Gemini AI Analysis</strong>
+
+                                    <small>
+                                        Summary: {aiResult.summary}
+                                    </small>
+
+                                    <small>
+                                        Suggested category: {aiResult.category}
+                                    </small>
+
+                                    <small>
+                                        Severity: {aiResult.severity}
+                                    </small>
+
+                                    {aiResult.reason && (
+                                        <small>
+                                            Reason: {aiResult.reason}
+                                        </small>
+                                    )}
+
+                                    {Array.isArray(aiResult.warnings) &&
+                                        aiResult.warnings.length > 0 && (
+                                            <small>
+                                                Warnings: {aiResult.warnings.join(', ')}
+                                            </small>
+                                        )}
+                                </span>
+                            </div>
+                        )}
 
                         <div className="review-row">
                             <strong>Category</strong>
                             <span>{report.category}</span>
                         </div>
 
-                        <div className="review-row">
-                            <strong>Description</strong>
-                            <span>{report.description}</span>
+
+                        <div className="review-row review-description-row">
+                            <label htmlFor="review-description">
+                                <strong>Issue Description</strong>
+                            </label>
+
+                            <textarea
+                                id="review-description"
+                                className="report-description-input"
+                                value={report.description}
+                                onChange={event =>
+                                    updateReport({
+                                        description: event.target.value
+                                    })
+                                }
+                                placeholder="Edit the improved issue description..."
+                                maxLength={500}
+                                rows={4}
+                                required
+                            />
+
+                            <div className="character-count">
+                                {report.description?.length || 0}/500 characters
+                            </div>
                         </div>
+
 
                         <div className="review-row">
                             <strong>Location</strong>
@@ -612,10 +690,16 @@ function ReportModal({
                                 className="primary-btn submit-btn"
                                 disabled={analyzing}
                             >
-                                {analyzing ? 'Submitting…' : 'Submit report'}
-                                {!analyzing && <ArrowRight size={17} />}
+                                {analyzing ? (
+                                    'Submitting report, please wait...'
+                                ) : (
+                                    <>
+                                        Submit report <ArrowRight size={17} />
+                                    </>
+                                )}
                             </button>
                         </div>
+
                     </form>
                 )}
 
