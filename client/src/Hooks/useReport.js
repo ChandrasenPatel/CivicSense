@@ -207,17 +207,6 @@ export default function useReport({
         setAnalyzing(true);
 
         try {
-            const image = await new Promise((resolve, reject) => {
-                const reader = new FileReader();
-
-                reader.onload = () => resolve(reader.result);
-
-                reader.onerror = () => reject(
-                    new Error('Unable to read the selected photo.')
-                );
-
-                reader.readAsDataURL(report.file);
-            });
 
             const selectedLocation =
                 report.manualLocation?.trim() || location || '';
@@ -227,45 +216,91 @@ export default function useReport({
                 .map(part => part.trim())
                 .filter(Boolean);
 
+            const formData = new FormData();
+
+            formData.append('image', report.file);
+            formData.append('description', report.description.trim());
+            formData.append('category', report.category);
+            formData.append('severity', report.severity);
+            formData.append('aiSummary', aiResult?.summary || '');
+            formData.append('aiReason', aiResult?.reason || '');
+            formData.append(
+                'aiWarnings',
+                JSON.stringify(aiResult?.warnings || [])
+            );
+            formData.append('location', selectedLocation);
+            formData.append('area', addressParts[0] || 'Unknown location');
+            formData.append(
+                'city',
+                addressParts.length > 1
+                    ? addressParts[addressParts.length - 2]
+                    : addressParts[0] || 'Unknown'
+            );
+            formData.append(
+                'state',
+                addressParts.length > 2
+                    ? addressParts[addressParts.length - 1]
+                    : ''
+            );
+            formData.append('lat', report.lat);
+            formData.append('lng', report.lng);
+
+            const token = localStorage.getItem('token');
+
+            if (!token) {
+                throw new Error('Your session has expired. Please log in again.');
+            }
+
+            const response = await fetch(
+                'http://localhost:5000/api/reports',
+                {
+                    method: 'POST',
+                    headers: {
+                        Authorization: `Bearer ${token}`
+                    },
+                    body: formData
+                }
+            );
+
+            const data = await response.json();
+
+            if (!response.ok || !data.success) {
+                throw new Error(
+                    data.message || 'Could not submit your report.'
+                );
+            }
+
+            const savedReport = data.report;
+
             const created = {
-                id: Date.now(),
-                title: report.category,
-                description: report.description.trim(),
-
-                aiSummary: aiResult?.summary || '',
-                aiReason: aiResult?.reason || '',
-                aiWarnings: aiResult?.warnings || [],
-
+                id: savedReport._id,
+                title: savedReport.title,
+                description: savedReport.description,
+                aiSummary: savedReport.aiSummary || '',
+                aiReason: savedReport.aiReason || '',
+                aiWarnings: savedReport.aiWarnings || [],
                 userId: user.email,
                 authorName: user.name,
-
-                image,
-                lat: report.lat,
-                lng: report.lng,
-                location: selectedLocation,
-
-                area: addressParts[0] || 'Unknown location',
-                city: addressParts.length > 1
-                    ? addressParts[addressParts.length - 2]
-                    : addressParts[0] || 'Unknown',
-                state: addressParts.length > 2
-                    ? addressParts[addressParts.length - 1]
-                    : '',
-
-                category: report.category,
-                severity: report.severity,
-
+                image: savedReport.imageUrl,
+                lat: savedReport.lat,
+                lng: savedReport.lng,
+                location: savedReport.location,
+                area: savedReport.area,
+                city: savedReport.city,
+                state: savedReport.state,
+                category: savedReport.category,
+                severity: savedReport.severity,
                 confidence: 0,
-                status: 'Submitted',
+                status: savedReport.status,
                 time: 'Just now',
-                createdAt: new Date().toISOString(),
-
-                likes: 0,
-                comments: 0,
-                shares: 0
+                createdAt: savedReport.createdAt,
+                likes: savedReport.likes,
+                comments: savedReport.comments,
+                shares: savedReport.shares
             };
 
             setPosts(previous => [created, ...previous]);
+
 
             if (report.preview?.startsWith('blob:')) {
                 URL.revokeObjectURL(report.preview);
