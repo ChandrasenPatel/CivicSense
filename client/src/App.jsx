@@ -1,3 +1,4 @@
+
 import { useState, useEffect } from 'react';
 
 import { useAuth } from './Auth/context/AuthContext';
@@ -28,11 +29,11 @@ import useVisiblePosts from './Hooks/useVisiblePosts';
 
 import LoginModal from './Auth/components/LoginModel';
 import ProfileDashboard from './Component/ProfileDashboard';
-
 import IssueDetail from './Component/IssueDetail';
+import ShareModal from './Component/ShareModel';
 
 function App() {
-    const { user, setUser, logout } = useAuth();
+    const { user, logout } = useAuth();
 
     const { posts, setPosts, like } = useIssueData();
 
@@ -47,6 +48,59 @@ function App() {
 
     const [pendingSection, setPendingSection] = useState('');
     const [selectedIssue, setSelectedIssue] = useState(null);
+    const [sharePost, setSharePost] = useState(null);
+
+    useEffect(() => {
+        if (!selectedIssue) return;
+
+        const updatedPost = posts.find(
+            post =>
+                String(post.id || post._id) ===
+                String(selectedIssue.id || selectedIssue._id)
+        );
+
+        if (updatedPost) {
+            setSelectedIssue(updatedPost);
+        }
+    }, [posts, selectedIssue]);
+
+
+    useEffect(() => {
+        function openSharedIssue() {
+            const hash = window.location.hash;
+
+            if (!hash.startsWith('#issue-')) return;
+
+            const issueId = decodeURIComponent(
+                hash.slice('#issue-'.length)
+            );
+
+            if (!issueId || posts.length === 0) return;
+
+            const matchedPost = posts.find(
+                post =>
+                    String(post.id || post._id) === issueId
+            );
+
+            if (matchedPost) {
+                setSelectedIssue(matchedPost);
+                setShowProfile(false);
+                setShowAllFeed(false);
+            }
+        }
+
+        openSharedIssue();
+
+        window.addEventListener('hashchange', openSharedIssue);
+
+        return () => {
+            window.removeEventListener(
+                'hashchange',
+                openSharedIssue
+            );
+        };
+    }, [posts]);
+
 
     useEffect(() => {
         if (!showProfile && !showAllFeed && pendingSection) {
@@ -94,7 +148,15 @@ function App() {
 
     useToast(toast, setToast);
 
-    // Posts for the normal Trending/Critical feed
+    const handleLike = (postId) => {
+        if (!user) {
+            setShowLogin(true);
+            return;
+        }
+
+        like(postId);
+    };
+
     const visiblePosts = useVisiblePosts(
         posts,
         category,
@@ -102,7 +164,6 @@ function App() {
         activeTab
     );
 
-    // All public posts, without Trending/Critical filtering
     const allFeedPosts = getAllFeedPosts(
         posts,
         category,
@@ -119,7 +180,6 @@ function App() {
     return (
         <div className="app-shell">
 
-            {/* Navbar remains visible on every page */}
             <Navbar
                 location={location}
                 onPickLocation={pickLocation}
@@ -130,7 +190,7 @@ function App() {
                     setShowProfile(true);
                 }}
                 onLogout={() => {
-                    setUser(null);
+                    logout();
                     setShowProfile(false);
                     setShowAllFeed(false);
                     setShowLogin(true);
@@ -145,9 +205,20 @@ function App() {
             {selectedIssue ? (
                 <IssueDetail
                     post={selectedIssue}
-                    onBack={() => setSelectedIssue(null)}
-                    onLike={like}
+                    onBack={() => {
+                        setSelectedIssue(null);
+
+                        if (window.location.hash.startsWith('#issue-')) {
+                            window.history.replaceState(
+                                null,
+                                '',
+                                window.location.pathname + window.location.search
+                            );
+                        }
+                    }}
+                    onLike={handleLike}
                     onToast={setToast}
+                    onShare={setSharePost}
                 />
             ) : showProfile ? (
                 <main className="page-wrap profile-page-wrap">
@@ -159,8 +230,6 @@ function App() {
                     />
                 </main>
             ) : showAllFeed ? (
-
-                /* All Feed page */
                 <main className="page-wrap all-feed-page">
 
                     <div className="all-feed-header">
@@ -186,7 +255,7 @@ function App() {
                         setQuery={setQuery}
                         category={category}
                         setCategory={setCategory}
-                        onLike={like}
+                        onLike={handleLike}
                         onToast={setToast}
                         isAllFeed={true}
                         onViewIssue={(post) => {
@@ -194,13 +263,11 @@ function App() {
                             setShowProfile(false);
                             setShowAllFeed(false);
                         }}
+                        onShare={setSharePost}
                     />
 
                 </main>
-
             ) : (
-
-                /* Home page */
                 <main id="top" className="page-wrap">
 
                     <WelcomeSection
@@ -231,7 +298,7 @@ function App() {
                                 setQuery={setQuery}
                                 category={category}
                                 setCategory={setCategory}
-                                onLike={like}
+                                onLike={handleLike}
                                 onToast={setToast}
                                 onViewAll={() => setShowAllFeed(true)}
                                 onViewIssue={(post) => {
@@ -239,6 +306,7 @@ function App() {
                                     setShowProfile(false);
                                     setShowAllFeed(false);
                                 }}
+                                onShare={setSharePost}
                             />
                         </div>
 
@@ -269,7 +337,6 @@ function App() {
                 </main>
             )}
 
-            {/* Report modal */}
             {showReport && (
                 <ReportModal
                     report={report}
@@ -285,12 +352,18 @@ function App() {
                 />
             )}
 
-            {/* Login modal */}
             {showLogin && (
                 <LoginModal
                     onClose={() => setShowLogin(false)}
                 />
             )}
+
+            {/* Common share popup for every page */}
+            <ShareModal
+                post={sharePost}
+                onClose={() => setSharePost(null)}
+                onToast={setToast}
+            />
 
             <Toast
                 message={toast}

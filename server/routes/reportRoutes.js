@@ -42,6 +42,179 @@ const validCategories = [
     "Water Supply & Civic Services",
     "Other",
 ];
+// Get all public civic reports
+
+router.get("/", async (req, res) => {
+    try {
+        const reports = await Report.find()
+            .populate("user", "name email")
+            .sort({ createdAt: -1 })
+            .lean();
+
+        return res.status(200).json({
+            success: true,
+            reports,
+        });
+    } catch (error) {
+        console.error("Fetching reports failed:", error.message);
+
+        return res.status(500).json({
+            message: "Could not fetch reports.",
+        });
+    }
+});
+
+// Download a report image as an attachment
+router.get("/:id/download", async (req, res) => {
+    try {
+        const report = await Report.findById(req.params.id);
+
+        if (!report) {
+            return res.status(404).json({
+                message: "Report not found.",
+            });
+        }
+
+        if (!report.imageUrl) {
+            return res.status(404).json({
+                message: "Report image not found.",
+            });
+        }
+
+        const imageResponse = await fetch(report.imageUrl);
+
+        if (!imageResponse.ok) {
+            return res.status(502).json({
+                message: "Could not retrieve the report image.",
+            });
+        }
+
+        const contentType =
+            imageResponse.headers.get("content-type") || "";
+
+        if (!contentType.startsWith("image/")) {
+            return res.status(502).json({
+                message: "The requested file is not an image.",
+            });
+        }
+
+        const extension =
+            contentType.includes("png") ? "png" :
+                contentType.includes("webp") ? "webp" :
+                    contentType.includes("gif") ? "gif" : "jpg";
+
+        const imageBuffer = Buffer.from(
+            await imageResponse.arrayBuffer()
+        );
+
+        res.setHeader("Content-Type", contentType);
+        res.setHeader(
+            "Content-Disposition",
+            `attachment; filename="civicsense-${report._id}.${extension}"`
+        );
+
+        return res.send(imageBuffer);
+    } catch (error) {
+        console.error("Image download failed:", error.message);
+
+        return res.status(500).json({
+            message: "Could not download the report image.",
+        });
+    }
+});
+
+
+router.patch("/:id/like", protect, async (req, res) => {
+    try {
+        const report = await Report.findById(req.params.id);
+
+        if (!report) {
+            return res.status(404).json({
+                message: "Report not found.",
+            });
+        }
+
+        const userId = req.user._id.toString();
+
+        const likedBy = report.likedBy || [];
+
+        const alreadyLiked = likedBy.some(
+            id => id.toString() === userId
+        );
+
+        if (alreadyLiked) {
+            report.likedBy = report.likedBy.filter(
+                id => id.toString() !== userId
+            );
+
+            report.likes = Math.max(0, report.likes - 1);
+        } else {
+            report.likedBy.push(req.user._id);
+            report.likes += 1;
+        }
+
+        await report.save();
+
+        return res.status(200).json({
+            success: true,
+            liked: !alreadyLiked,
+            likes: report.likes,
+        });
+    } catch (error) {
+        console.error("Like update failed:", error.message);
+
+        return res.status(500).json({
+            message: "Could not update like. Please try again.",
+        });
+    }
+});
+
+
+router.delete("/:id", protect, async (req, res) => {
+    try {
+        const report = await Report.findById(req.params.id);
+
+        if (!report) {
+            return res.status(404).json({
+                message: "Report not found."
+            });
+        }
+
+        // Only the report owner can delete it.
+        if (report.user.toString() !== req.user._id.toString()) {
+            return res.status(403).json({
+                message: "You can only delete your own reports."
+            });
+        }
+
+        // Delete the report from MongoDB.
+        await report.deleteOne();
+
+        // Delete the uploaded image from ImageKit, if available.
+        if (report.imageFileId) {
+            try {
+                await imagekit.files.delete(report.imageFileId);
+            } catch (imageError) {
+                console.error(
+                    "ImageKit cleanup failed:",
+                    imageError.message
+                );
+            }
+        }
+
+        return res.status(200).json({
+            success: true,
+            message: "Report permanently deleted."
+        });
+    } catch (error) {
+        console.error("Report deletion failed:", error.message);
+
+        return res.status(500).json({
+            message: "Could not delete the report."
+        });
+    }
+});
+
 
 router.post("/", protect, upload.single("image"), async (req, res) => {
     let uploadedFileId;

@@ -103,7 +103,22 @@ function Navbar({ location, onPickLocation, onToast, onLogin, onProfile, onLogou
                                 .join('')
                                 .slice(0, 2)
                                 .toUpperCase()
-                            : user ? 'U' : 'AS'}
+                            : user
+                                ? 'U'
+                                : (
+                                    <img
+                                        src="/profile.jpg"
+                                        alt="CivicSense"
+                                        style={{
+                                            width: '100%',
+                                            height: '100%',
+                                            objectFit: 'contain',
+                                            display: 'block',
+                                            borderRadius: '50%'
+                                        }}
+                                    />
+                                )
+                        }
                     </button>
 
                     {user && showAccountMenu && (

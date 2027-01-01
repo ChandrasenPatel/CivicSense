@@ -23,6 +23,7 @@ function IssueFeed({
     onToast,
     onViewAll,
     onViewIssue,
+    onShare,
     isAllFeed = false
 }) {
     const [filterOpen, setFilterOpen] = useState(false);
@@ -91,6 +92,7 @@ function IssueFeed({
                         setCategory={setCategory}
                         filterOpen={filterOpen}
                         setFilterOpen={setFilterOpen}
+
                     />
                 </div>
             )}
@@ -120,6 +122,7 @@ function IssueFeed({
                         onLike={onLike}
                         onToast={onToast}
                         onViewIssue={onViewIssue}
+                        onShare={onShare}
                     />
                 ))}
 

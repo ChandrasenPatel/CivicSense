@@ -16,10 +16,23 @@ function IssueCard({
     activeTab,
     onLike,
     onToast,
-    onViewIssue
+    onViewIssue,
+    onShare
 }) {
     return (
-        <article className="issue-card">
+
+        <article
+            className="issue-card"
+            onClick={() => onViewIssue(post)}
+            role="button"
+            tabIndex={0}
+            onKeyDown={event => {
+                if (event.key === 'Enter') {
+                    onViewIssue(post);
+                }
+            }}
+        >
+
             <div className="issue-photo">
                 <img
                     src={post.image}
@@ -73,38 +86,53 @@ function IssueCard({
 
                 <div className="issue-footer">
                     <div className="engagement">
-                        <button onClick={() => onLike(post.id)}>
-                            <Heart size={16} />
-                            <span>{post.likes}</span>
-                        </button>
 
                         <button
-                            onClick={() =>
-                                onToast(
-                                    'Comments are ready to connect to your account.'
-                                )
-                            }
+                            onClick={event => {
+                                event.stopPropagation();
+                                onLike(post.id || post._id);
+                            }}
+                            aria-label={post.liked ? 'Unlike issue' : 'Like issue'}
+                            aria-pressed={Boolean(post.liked)}
+                        >
+                            <Heart
+                                size={16}
+                                fill={post.liked ? 'currentColor' : 'none'}
+                            />
+                            <span>{post.likes ?? 0}</span>
+                        </button>
+
+
+                        <button
+                            onClick={event => {
+                                event.stopPropagation();
+                                onToast('Comments are ready to connect to your account.');
+                            }}
                         >
                             <MessageCircle size={16} />
                             <span>{post.comments}</span>
                         </button>
 
+
                         <button
-                            onClick={() => {
-                                navigator.clipboard?.writeText(
-                                    window.location.href + '#' + post.id
-                                );
-                                onToast('Issue link copied.');
+                            onClick={event => {
+                                event.stopPropagation();
+                                onShare(post);
                             }}
+                            aria-label="Share issue"
                         >
                             <Share2 size={15} />
-                            <span>{post.shares}</span>
+                            <span>{post.shares ?? 0}</span>
                         </button>
+
                     </div>
 
                     <button
                         className="view-issue"
-                        onClick={() => onViewIssue(post)}
+                        onClick={event => {
+                            event.stopPropagation();
+                            onViewIssue(post);
+                        }}
                     >
                         View issue
                         <ArrowRight size={14} />

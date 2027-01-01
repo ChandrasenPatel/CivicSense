@@ -95,21 +95,67 @@ function ProfileDashboard({ user, posts = [], setPosts, onClose }) {
         });
     };
 
-    const handleDeleteReport = reportId => {
+
+    const handleDeleteReport = async (reportId) => {
         const confirmed = window.confirm(
             "Are you sure you want to permanently delete this report?"
         );
 
         if (!confirmed) return;
 
-        setPosts(currentPosts =>
-            currentPosts.filter(post => post.id !== reportId)
-        );
+        const token = localStorage.getItem("token");
 
-        if (selectedReport?.id === reportId) {
-            setSelectedReport(null);
+        if (!token) {
+            alert("Please log in again.");
+            return;
+        }
+
+        try {
+            const API_URL =
+                import.meta.env.VITE_API_URL ||
+                "http://localhost:5000/api";
+
+            const response = await fetch(
+                `${API_URL}/reports/${reportId}`,
+                {
+                    method: "DELETE",
+                    headers: {
+                        Authorization: `Bearer ${token}`,
+                    },
+                }
+            );
+
+            const data = await response.json();
+
+            if (!response.ok) {
+                throw new Error(
+                    data.message || "Could not delete report."
+                );
+            }
+
+            // Update the UI only after the server confirms deletion.
+            setPosts((currentPosts) =>
+                currentPosts.filter(
+                    (post) =>
+                        String(post.id || post._id) !==
+                        String(reportId)
+                )
+            );
+
+            if (
+                String(selectedReport?.id || selectedReport?._id) ===
+                String(reportId)
+            ) {
+                setSelectedReport(null);
+            }
+
+            alert("Report permanently deleted.");
+        } catch (error) {
+            console.error("Report deletion failed:", error);
+            alert(error.message || "Could not delete report.");
         }
     };
+
 
     const handleToggleVisibility = reportId => {
         setPosts(currentPosts =>
